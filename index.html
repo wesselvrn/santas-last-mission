@@ -63,20 +63,21 @@ button.pick{min-height:40px;font:400 1rem var(--body);text-transform:none;letter
 button.pick.on{border-color:var(--ok);color:var(--ok);font-weight:600}
 #send{min-height:60px;font-size:1.25rem}
 #send:disabled{opacity:1;background:#2a2a2a;color:#8d8d8d;box-shadow:none}
-main.tv{max-width:none;padding:0;margin:0;min-height:100vh;gap:0}
+main.tv{max-width:none;padding:0;margin:0;min-height:100vh;gap:0;background:url(slides/bg.jpg) center/cover}
 main.tv .banner{position:fixed;left:12px;top:12px;z-index:40;max-width:420px;opacity:.9}
-.stage{position:fixed;inset:0;display:grid;place-items:center;background:#000}
+.stage{position:fixed;inset:0;display:grid;place-items:center;background:#000 url(slides/bg.jpg) center/contain no-repeat}
 .stage>.layer,.stage>.covers{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.78vh);height:min(56.25vw,100vh)}
 .tvslide{object-fit:contain;animation:tvfade .5s ease-out both}
 .covers{pointer-events:none}
-.cover{position:absolute;background:#000;display:grid;place-items:center;transition:opacity .7s ease}
+.cover{position:absolute;background-color:#000;background-repeat:no-repeat;display:grid;place-items:center;transition:opacity .7s ease}
 .cover.gone{opacity:0}
 .cover span{font-family:var(--display);font-size:min(22vw,39vh);color:var(--gold);opacity:.9}
-.tvgrid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;background:#000;animation:tvfade .5s ease-out both;padding-bottom:7vh}
+.tvgrid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;background:#000 url(slides/bg.jpg) center/cover;animation:tvfade .5s ease-out both;padding-bottom:7vh}
 .tvgrid .q{font-size:min(4.5vw,8vh)}
 .babies{display:grid;grid-template-columns:repeat(6,min(15vw,26.6vh));gap:min(1vw,1.8vh);justify-content:center}
 .baby{aspect-ratio:1.249;background-size:192.3% 135.1%;background-position:43.75% 46.15%;border-radius:1.2vw}
-.tvph{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#000}.tvph .q{font-size:11vw}.tvph .eyebrow{font-size:2vw}
+.tvph{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:#000}
+.tvboard h1{font-size:3.65vw}.tvboard .eyebrow{font-size:1.3vw}.tvph .q{font-size:11vw}.tvph .eyebrow{font-size:2vw}
 .tvbar{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;align-items:center;gap:2vw;padding:1.2vw 2.5vw;background:linear-gradient(transparent,#000c 40%)}
 .tvbar .clock{position:static;flex:1;margin:0;padding:0;border:0;background:none}
 .tvbar .clock b{font-size:4.5vw}.tvbar .bar{height:1.4vw}
@@ -171,23 +172,28 @@ const SLIDE_DIR = "slides/", SLIDE_EXT = ".jpg";
 // Antwoorddia's Confessions: [rechterrand, onderrand] van de titel in procenten; de rest blijft afgedekt tot de onthulling.
 const CONF_WIN = { 17: [51.1, 47.8], 18: [51.1, 29.5], 19: [44.8, 38.4], 20: [58.9, 29.5], 21: [54.9, 29.5], 22: [52.9, 38.4], 23: [56.4, 29.5], 24: [41.3, 29.5], 25: [49.4, 38.4], 26: [49.1, 29.5], 27: [48.8, 29.5] };
 const OPINION_CELL = i => { const xs = [0, 33, 64.5, 100], ys = [0, 32, 68.5, 100], c = i % 3, r = (i - c) / 3; return [xs[c], ys[r], xs[c + 1] - xs[c], ys[r + 1] - ys[r]]; };
+// Antwoorddia's Plot Twists: rechterrand van de tekst in procenten; de persoon rechts blijft afgedekt tot de onthulling.
+const PT_WIN = { 41: 42.6, 42: 43, 43: 37.1, 44: 43.4, 45: 42.1, 46: 42, 47: 40.5, 48: 38.1, 49: 41.9, 50: 39, 51: 41.3 };
 const TIMELINE = (() => {
   const T = [], S = (n, extra) => T.push(Object.assign({ slide: n }, extra)), first = r => ITEMS.findIndex(it => it.r === r);
   const range = (a, b, extra) => { for (let n = a; n <= b; n++) S(n, extra); };
-  range(1, 4);                                                      // intro, categorieën, Confessions intro
-  for (let i = 0; i < 11; i++) S(5 + i, { q: first(0) + i });       // de 11 confessions, elk met timer
+  // Een vraag is twee stappen: eerst de dia om te lezen, daarna start de timer en gaan de telefoons open.
+  const Q = (base, q) => { T.push(Object.assign({}, base, { q, ready: true })); T.push(Object.assign({}, base, { q })); };
+  S(1); S(2); T.push({ join: true }); S(3); S(4);                   // intro, QR-code, categorieën, Confessions intro
+  for (let i = 0; i < 11; i++) Q({ slide: 5 + i }, first(0) + i);
   S(16);                                                            // "alle antwoorden"
   for (let n = 17; n <= 27; n++) { const w = CONF_WIN[n], r = w[0] + .6, bt = w[1] + 2;
     S(n, { covers: [[r, 0, 100 - r, 100], [0, bt, r, 100 - bt]], mark: [r, 0, 100 - r, 100] }); S(n); }   // eerst afgedekt, dan onthuld
   T.push({ standings: 0 });
-  S(28); for (let i = 0; i < 11; i++) S(29 + i, { q: first(1) + i });
-  S(40); for (let i = 0; i < 11; i++) { S(29 + i); S(41 + i); }     // stelling opnieuw, daarna de persoon
+  S(28); for (let i = 0; i < 11; i++) Q({ slide: 29 + i }, first(1) + i);
+  S(40);
+  for (let n = 41; n <= 51; n++) { const r = PT_WIN[n] + 3; S(n, { covers: [[r, 0, 100 - r, 100]], mark: [r, 0, 100 - r, 100] }); S(n); }
   T.push({ standings: 1 });
   S(52);
-  for (let i = 0; i < 9; i++) S(53, { q: first(2) + i, sub: i, covers: Array.from({ length: 8 - i }, (_, k) => OPINION_CELL(i + 1 + k)) });
+  for (let i = 0; i < 9; i++) Q({ slide: 53, sub: i, covers: Array.from({ length: 8 - i }, (_, k) => OPINION_CELL(i + 1 + k)) }, first(2) + i);
   T.push({ standings: 2 });
-  S(54); range(55, 65);                                             // babyfoto's één voor één, nog zonder timer
-  T.push({ grid: true, q: first(3) });                              // alle baby's in beeld, koppelen met timer
+  S(54); range(55, 65);                                             // babyfoto's één voor één, zonder timer
+  Q({ grid: true }, first(3));                                      // alle baby's in beeld, daarna koppelen met timer
   S(66); for (let i = 0; i < 11; i++) { S(55 + i); S(67 + i); }
   T.push({ final: true }); S(78, { keep: true });                   // eindpodium, outro
   return T;
@@ -279,6 +285,8 @@ function clock() { return h("div", { class: "clock", id: "clock" }, h("b", { id:
 function tickClock() {
   const c = document.getElementById("clock"); if (!c) return;
   const m = meta(), r = remaining();
+  if (m.phase === "ready" && IS_TV) { const d = ITEMS[m.q].match ? MATCH_SECONDS : (m.base != null ? m.base : DEFAULT_SECONDS); c.hidden = !d;
+    document.getElementById("secs").textContent = Math.floor(d / 60) + ":" + String(d % 60).padStart(2, "0"); document.getElementById("fill").style.transform = "scaleX(1)"; c.classList.remove("low"); return; }
   if (r === null || m.phase !== "question") { c.hidden = m.phase !== "question" || r === null; if (c.hidden) return; }
   c.hidden = false;
   const s = Math.ceil(r / 1000);
@@ -320,7 +328,6 @@ function drawSky() {
   cv.width = w * d; cv.height = hh * d; const c = cv.getContext("2d"); c.scale(d, d);
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < Math.round(w * hh / 4500); i++) { c.fillStyle = "rgba(255,255,255," + (.25 + rnd() * .75) + ")"; const r = rnd() < .12 ? 1.4 : .7; c.beginPath(); c.arc(rnd() * w, rnd() * hh, r, 0, 7); c.fill(); }
-  c.fillStyle = "#fff"; for (let i = 0; i < 7; i++) star4(c, rnd() * w, rnd() * hh, 3 + rnd() * 6);
 }
 drawSky(); addEventListener("resize", drawSky);
 let fxRun = 0;
@@ -362,7 +369,7 @@ const me = () => PARTICIPANTS.find(n => players()[n] === pid) || null;
 function playerKey() {
   if (!me()) return "join";
   const m = meta();
-  return m.phase === "question" || m.phase === "closed" ? "q" + m.q : m.phase === "standings" ? "st" + m.q : m.phase;
+  return m.phase === "question" || m.phase === "closed" ? "q" + m.q : m.phase === "standings" ? "st" + m.q : m.phase === "ready" ? "rd" + m.q : m.phase;
 }
 const myPick = q => { const a = answersFor(q)[me()]; return a ? (a.pick || a.map || true) : sent[q]; };
 function confirmPick(q) {
@@ -425,6 +432,8 @@ function buildPlayer(key) {
   if (key === "slide") return [h("p", { class: "brand" }, "Oud & Nieuw 2026"), h("h1", {}, "Kijk naar ", acc("het scherm")), h("p", { class: "soft" }, "Het volgende onderdeel verschijnt hier vanzelf.")];
   if (key === "done") return [h("p", { class: "brand" }, "Oud & Nieuw 2026"), h("p", { class: "eyebrow" }, "De winnaar van 2026"), h("h1", {}, "Eind", acc("stand")), h("div", { id: "board" })];
   if (key.startsWith("st")) return [h("p", { class: "eyebrow" }, "Tussenstand na"), h("h1", {}, acc(ITEMS[m.q].round)), h("div", { id: "board" })];
+  if (key.startsWith("rd")) { const it = ITEMS[m.q]; return [h("p", { class: "eyebrow" }, it.round + (it.match ? "" : " · " + it.n + " van " + it.count)), h("div", { class: "q" + (it.match ? " small" : "") }, it.label),
+    h("p", { class: "soft" }, it.match ? "Bekijk de baby's op het scherm. Zo meteen kun je de namen koppelen." : "Lees mee op het scherm. Zodra de timer start kun je kiezen.")]; }
   const it = ITEMS[m.q] || ITEMS[0];
   if (it.match) return [h("p", { class: "eyebrow" }, it.round + " · sleep elke naam naar een baby"), h("div", { class: "q small" }, it.label), clock(),
     h("div", { id: "match" }), h("button", { id: "send", onclick: () => confirmPick(m.q) }, "Bevestig koppeling"), h("p", { id: "state", class: "soft" }, "")];
@@ -463,7 +472,8 @@ const stepNow = () => meta().step == null ? -1 : meta().step;
 const lastQ = r => ITEMS.reduce((acc, it, i) => it.r === r ? i : acc, 0);
 function describe(i) {
   const st = TIMELINE[i]; if (!st) return "Einde";
-  if (st.q != null) return ITEMS[st.q].round + " · " + (st.sub != null ? "Opinion " + (st.sub + 1) : ITEMS[st.q].label);
+  if (st.q != null) return ITEMS[st.q].round + " · " + (st.sub != null ? "Opinion " + (st.sub + 1) : ITEMS[st.q].label) + (st.ready ? " (lezen, timer staat klaar)" : " (timer loopt)");
+  if (st.join) return "QR-code om mee te doen";
   if (st.covers) return "Dia " + st.slide + " (nog afgedekt)";
   if (st.standings != null) return "Tussenstand " + ROUNDS[st.standings].name;
   if (st.final) return "Eindstand met podium";
@@ -472,7 +482,7 @@ function describe(i) {
 function goStep(i, back) {
   const st = TIMELINE[i]; if (!st) return;
   const up = { step: i };
-  if (st.q != null) { if (!back) return startQuestion(st.q, i); Object.assign(up, { phase: "closed", q: st.q }); }
+  if (st.q != null) { if (st.ready) Object.assign(up, { phase: "ready", q: st.q }); else if (!back) return startQuestion(st.q, i); else Object.assign(up, { phase: "closed", q: st.q }); }
   else if (st.standings != null) Object.assign(up, { phase: "standings", q: lastQ(st.standings) });
   else if (st.final) up.phase = "done";
   else if (!st.keep) up.phase = "slide";
@@ -482,23 +492,24 @@ const next = () => goStep(stepNow() + 1), prev = () => { if (stepNow() > 0) goSt
 
 /* ================== TV ================== */
 const slideSrc = n => SLIDE_DIR + String(n).padStart(3, "0") + SLIDE_EXT;
-function tvKey() { const m = meta(), st = TIMELINE[m.step]; return m.phase === "lobby" || !st ? "lobby" : st.standings != null || st.final ? "b" + m.step : "stage"; }
+const tvStep = () => { const m = meta(); return (m.phase !== "lobby" && TIMELINE[m.step]) || { slide: 1 }; };
+function tvKey() { const st = tvStep(); return st.join ? "join" : st.standings != null || st.final ? "b" + meta().step : "stage"; }
 function buildTv(key) {
   const m = meta();
-  if (key === "lobby") {
+  if (key === "join") {
     const qr = h("div", { id: "qr" });
     if (window.QRCode) { try { new QRCode(qr, { text: joinUrl(), width: 260, height: 260 }); } catch (e) { qr.hidden = true; } } else qr.hidden = true;
     return [h("div", { class: "tvpage" }, h("p", { class: "brand" }, "Oud & Nieuw 2026"), h("h1", {}, "Santa's ", acc("Last Mission")),
       h("div", { class: "tvjoin" }, qr, h("div", {}, h("p", { class: "you" }, "Scan en kies je naam"), h("p", { class: "link" }, joinUrl()), h("div", { class: "chips", id: "who" }))),
-      h("p", { class: "hint" }, "Spatie of pijltje rechts: volgende. Pijltje links: terug. F: volledig scherm."))];
+      )];
   }
-  const st = TIMELINE[m.step];
-  if (key !== "stage") return [h("div", { class: "tvpage" }, h("p", { class: "eyebrow" }, st.final ? "De winnaar van 2026" : "Tussenstand na"),
+  const st = tvStep();
+  if (key !== "stage") return [h("div", { class: "tvpage tvboard" }, h("p", { class: "eyebrow" }, st.final ? "De winnaar van 2026" : "Tussenstand na"),
     h("h1", {}, st.final ? ["Eind", acc("stand")] : acc(ROUNDS[st.standings].name)), h("div", { id: "board" }))];
   return [h("div", { class: "stage", id: "stage" }, h("div", { class: "covers", id: "covers" })), h("div", { class: "tvbar" }, clock(), h("span", { id: "count", class: "tvcount" }, ""))];
 }
 function syncStage() {
-  const stage = document.getElementById("stage"), m = meta(), st = TIMELINE[m.step]; if (!stage || !st) return;
+  const stage = document.getElementById("stage"), m = meta(), st = tvStep(); if (!stage) return;
   const want = st.grid ? "grid" : String(st.slide), cov = document.getElementById("covers"), rects = st.covers || [];
   if (stage.dataset.cur !== want) {
     stage.dataset.cur = want;
@@ -515,7 +526,8 @@ function syncStage() {
   const keys = rects.map(r => r.join(","));
   [...cov.children].forEach(c => { if (!keys.includes(c.dataset.k)) c.classList.add("gone"); });
   rects.forEach((r, i) => { let c = [...cov.children].find(x => x.dataset.k === keys[i]);
-    if (!c) { c = h("div", { class: "cover", "data-k": keys[i], style: "left:" + r[0] + "%;top:" + r[1] + "%;width:" + r[2] + "%;height:" + r[3] + "%" }, st.mark && keys[i] === st.mark.join(",") ? h("span", {}, "?") : null); cov.append(c); }
+    if (!c) { const bx = r[2] >= 100 ? 0 : r[0] / (100 - r[2]) * 100, by = r[3] >= 100 ? 0 : r[1] / (100 - r[3]) * 100;
+      c = h("div", { class: "cover", "data-k": keys[i], style: "left:" + r[0] + "%;top:" + r[1] + "%;width:" + r[2] + "%;height:" + r[3] + "%;background-image:url(" + SLIDE_DIR + "bg.jpg);background-size:" + (1e4 / r[2]) + "% " + (1e4 / r[3]) + "%;background-position:" + bx + "% " + by + "%" }, st.mark && keys[i] === st.mark.join(",") ? h("span", {}, "?") : null); cov.append(c); }
     c.classList.remove("gone"); });
 }
 function updateTv() {
@@ -524,7 +536,7 @@ function updateTv() {
   if (who) who.replaceChildren(...PARTICIPANTS.filter(n => ps[n]).map(n => h("span", { class: "chip" }, n)));
   if (bd) fillBoard(bd, m.phase === "done" ? null : ITEMS[m.q].r, null);
   syncStage();
-  if (cnt) { const st = TIMELINE[m.step] || {}, live = st.q != null && (m.phase === "question" || m.phase === "closed"); cnt.parentNode.hidden = !live;
+  if (cnt) { const st = tvStep(), live = st.q != null && !st.ready && (m.phase === "question" || m.phase === "closed"); cnt.hidden = !live;
     if (live) cnt.textContent = PARTICIPANTS.filter(n => answersFor(m.q)[n]).length + " / " + PARTICIPANTS.filter(n => ps[n]).length + " binnen"; }
 }
 addEventListener("keydown", e => {
@@ -536,7 +548,7 @@ addEventListener("keydown", e => {
 
 /* ================== HOST ================== */
 const joinUrl = () => MOCK ? location.origin + location.pathname : PUBLIC_URL;
-function hostKey() { const m = meta(); return m.phase === "lobby" || m.phase === "done" ? m.phase : m.phase === "slide" ? "sl" + m.step : (m.phase === "standings" ? "st" : "q") + m.q; }
+function hostKey() { const m = meta(); return m.phase === "lobby" || m.phase === "done" ? m.phase : m.phase === "slide" || m.phase === "ready" ? "sl" + m.step : (m.phase === "standings" ? "st" : "q") + m.q; }
 function startQuestion(q, step) {
   const m = meta(), base = m.base != null ? m.base : (m.duration == null ? DEFAULT_SECONDS : m.duration);
   const d = ITEMS[q].match ? MATCH_SECONDS : base, now = db.now();
@@ -627,7 +639,7 @@ function render() {
   app.classList.toggle("tv", IS_TV);
   if (fresh) { viewKey = key; app.replaceChildren(...[banner(), ...(IS_TV ? buildTv(tvKey()) : IS_HOST ? buildHost(hostKey()) : buildPlayer(playerKey()))].filter(Boolean)); }
   IS_TV ? updateTv() : IS_HOST ? updateHost() : updatePlayer();
-  const m = meta(), st = TIMELINE[m.step] || {};
+  const m = meta(), st = tvStep();
   if (fresh && (IS_TV ? (st.standings != null || st.final) : /:(st|done)/.test(key))) confetti();
   tickClock();
 }
