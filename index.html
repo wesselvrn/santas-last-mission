@@ -638,6 +638,8 @@ function render() {
   const fresh = key !== viewKey;
   app.classList.toggle("tv", IS_TV);
   if (fresh) { viewKey = key; app.replaceChildren(...[banner(), ...(IS_TV ? buildTv(tvKey()) : IS_HOST ? buildHost(hostKey()) : buildPlayer(playerKey()))].filter(Boolean)); }
+  if (fresh && IS_HOST && key !== "h:done") { let armed = false;
+    app.append(h("button", { class: "danger", style: "margin-top:24px", onclick: e => { if (!armed) { armed = true; e.target.textContent = "Zeker weten? Alles wordt gewist. Tik nog een keer"; return; } db.set("", null); } }, "Helemaal opnieuw beginnen")); }
   IS_TV ? updateTv() : IS_HOST ? updateHost() : updatePlayer();
   const m = meta(), st = tvStep();
   if (fresh && (IS_TV ? (st.standings != null || st.final) : /:(st|done)/.test(key))) confetti();
