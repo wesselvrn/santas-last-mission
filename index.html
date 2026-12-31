@@ -62,6 +62,17 @@ button.pick{min-height:40px;font:400 1rem var(--body);text-transform:none;letter
 button.pick.on{border-color:var(--ok);color:var(--ok);font-weight:600}
 #send{min-height:60px;font-size:1.25rem}
 #send:disabled{opacity:1;background:#2a2a2a;color:#8d8d8d;box-shadow:none}
+.q.small{font-size:clamp(1.5rem,7.5vw,2.1rem)}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.slot{display:flex;align-items:center;gap:6px;min-height:44px;border:1px dashed #5a5a5a;border-radius:14px;padding:4px 6px;min-width:0}
+.slot.full{border-style:solid;border-color:#8d8d8d}
+.slot b{font-family:var(--display);width:1.5em;text-align:center;color:var(--gold);flex:none;font-size:1.1rem}
+.hint{color:#777;font-size:.85rem}
+.pool{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;min-height:52px;padding:8px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.mchip{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;font-family:var(--display);text-transform:uppercase;font-size:.85rem;line-height:1;padding:9px 10px;border-radius:999px;background:#fff;color:#000;white-space:nowrap}
+.slot .mchip{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:center;padding:8px 4px}
+.mchip.sel{background:var(--gold);outline:2px solid #fff}
+.mchip.ghost{position:fixed;z-index:30;pointer-events:none;transform:translate(-50%,-130%) scale(1.15);background:var(--gold);box-shadow:0 6px 20px #000}
 .status{color:var(--gold);font-weight:600}
 .banner{background:#141414;border:1px dashed #6a6a6a;border-radius:18px;padding:12px;font-size:.9rem;display:flex;flex-direction:column;gap:10px}
 .banner .pick.on{border-color:var(--gold);color:var(--gold)}
@@ -108,21 +119,25 @@ const PARTICIPANTS = ["Julian", "Max", "Senna", "Iwan", "Pascal", "Wessel", "San
 const HOST_NAME = "Kim";
 const DEFAULT_SECONDS = 20;
 // De rondes: naam, aantal onderdelen, hoe één onderdeel heet en de weging van de punten.
+// match: true = alle onderdelen in één keer koppelen (slepen) in plaats van één voor één.
 const ROUNDS = [
-  { name: "Opgebiecht", item: "Moment", count: 11, mult: 1 },
-  { name: "Ontmaskerd", item: "Feitje", count: 11, mult: 2 },
-  { name: "Unpopular opinions", item: "Opinion", count: 10, mult: 1 },
-  { name: "Babyfoto's", item: "Babyfoto", count: 11, mult: 1 }
+  { name: "Confessions", item: "Confession", count: 11, mult: 1 },
+  { name: "Plot Twists", item: "Plot Twist", count: 11, mult: 2 },
+  { name: "Unpopular opinions", item: "Opinion", count: 9, mult: 1 },
+  { name: "Guess the baby", item: "Baby", count: 11, mult: 1, match: true }
 ];
-// Juiste antwoorden per ronde, op volgorde (Moment 1, Moment 2, ...). Namen exact zoals hierboven.
+const MATCH_SECONDS = 120;
+// Juiste antwoorden per ronde, op volgorde. Namen exact zoals hierboven.
 const ANSWERS = {
-  "Opgebiecht": [],
-  "Ontmaskerd": [],
-  "Unpopular opinions": [],
-  "Babyfoto's": []
+  "Confessions": ["Max", "Joyce", "Julian", "Sanne", "Pascal", "Isa", "Kim", "Frederiek", "Wessel", "Iwan", "Senna"],
+  "Plot Twists": ["Sanne", "Kim", "Joyce", "Max", "Pascal", "Julian", "Iwan", "Frederiek", "Wessel", "Senna", "Isa"],
+  "Unpopular opinions": ["Iwan", "Senna", "Isa", "Frederiek", "Kim", "Pascal", "Julian", "Wessel", "Joyce"],
+  "Guess the baby": ["Isa", "Iwan", "Joyce", "Frederiek", "Max", "Sanne", "Pascal", "Wessel", "Senna", "Julian", "Kim"]
 };
 const ALL_NAMES = PARTICIPANTS.concat(HOST_NAME).sort((a, b) => a.localeCompare(b, "nl"));
-const ITEMS = ROUNDS.flatMap((r, ri) => Array.from({ length: r.count }, (_, i) => ({ round: r.name, r: ri, mult: r.mult, label: r.item + " " + (i + 1), n: i + 1, count: r.count, last: i === r.count - 1 })));
+const ITEMS = ROUNDS.flatMap((r, ri) => r.match
+  ? [{ round: r.name, r: ri, mult: r.mult, label: "Wie is welke baby?", n: 1, count: 1, last: true, match: true, size: r.count }]
+  : Array.from({ length: r.count }, (_, i) => ({ round: r.name, r: ri, mult: r.mult, label: r.item + " " + (i + 1), n: i + 1, count: r.count, last: i === r.count - 1 })));
 /* ================================================== */
 
 const params = new URLSearchParams(location.search);
@@ -199,8 +214,8 @@ function botsPlay(q) {
   const d = meta().duration || 10;
   PARTICIPANTS.filter(n => players()[n] === "bot").forEach(n => setTimeout(() => {
     const m = meta(); if (m.q !== q || m.phase !== "question" || answersFor(q)[n]) return;
-    const pick = Math.random() < .45 ? correctFor(q) : ALL_NAMES[Math.random() * ALL_NAMES.length | 0];
-    db.set("answers/q" + q + "/" + n, { pick, t: Math.max(0, db.now() - m.startedAt), d: m.duration || 0 });
+    const rnd = () => ALL_NAMES[Math.random() * ALL_NAMES.length | 0], c = correctFor(q), base = { t: Math.max(0, db.now() - m.startedAt), d: m.duration || 0 };
+    db.set("answers/q" + q + "/" + n, Object.assign(ITEMS[q].match ? { map: c.map(x => Math.random() < .45 ? x : rnd()) } : { pick: Math.random() < .45 ? c : rnd() }, base));
   }, 800 + Math.random() * (d * 1000 - 1500)));
 }
 const banner = () => MOCK ? h("div", { class: "banner" }, h("p", {}, "Demo. Wissel hier van scherm. De overige spelers en de juiste antwoorden zijn verzonnen."),
@@ -219,12 +234,17 @@ function tickClock() {
 }
 
 /* ================== PUNTEN ================== */
-const correctFor = q => (G.correct || {})["q" + q] || (ANSWERS[ITEMS[q].round] || [])[ITEMS[q].n - 1] || (MOCK ? ALL_NAMES[(q * 7 + 3) % ALL_NAMES.length] : null);
-// Goed antwoord: 500 punten plus tot 500 extra voor snelheid. Ontmaskerd telt dubbel.
+const correctFor = q => {
+  const it = ITEMS[q], list = ANSWERS[it.round] || [];
+  if (it.match) return list.length ? list : (MOCK ? ALL_NAMES.slice(3).concat(ALL_NAMES.slice(0, 3)) : null);
+  return (G.correct || {})["q" + q] || list[it.n - 1] || (MOCK ? ALL_NAMES[(q * 7 + 3) % ALL_NAMES.length] : null);
+};
+const hits = (q, a) => (correctFor(q) || []).filter((n, i) => ((a && a.map) || {})[i] === n).length;
+// Goed antwoord: 500 punten plus tot 500 extra voor snelheid. Plot Twists telt dubbel. Bij koppelen geldt dit per goede koppeling.
 function points(q, a) {
-  const c = correctFor(q); if (!c || !a || a.pick !== c) return 0;
-  const frac = a.d ? Math.max(0, 1 - (a.t || 0) / (a.d * 1000)) : 1;
-  return Math.round(ITEMS[q].mult * (500 + 500 * frac));
+  const c = correctFor(q), it = ITEMS[q]; if (!c || !a) return 0;
+  const frac = a.d ? Math.max(0, 1 - (a.t || 0) / (a.d * 1000)) : 1, per = Math.round(it.mult * (500 + 500 * frac));
+  return it.match ? per * hits(q, a) : (a.pick === c ? per : 0);
 }
 function standings(round) {
   return PARTICIPANTS.map(name => {
@@ -290,13 +310,55 @@ function playerKey() {
   const m = meta();
   return m.phase === "question" || m.phase === "closed" ? "q" + m.q : m.phase === "standings" ? "st" + m.q : m.phase;
 }
-const myPick = q => (answersFor(q)[me()] || {}).pick || sent[q];
+const myPick = q => { const a = answersFor(q)[me()]; return a ? (a.pick || a.map || true) : sent[q]; };
 function confirmPick(q) {
-  if (!picks[q] || myPick(q)) return;
-  const m = meta();
-  sent[q] = picks[q];
-  db.set("answers/q" + q + "/" + me(), { pick: picks[q], t: Math.max(0, db.now() - (m.startedAt || db.now())), d: m.duration || 0 });
+  const it = ITEMS[q], p = picks[q];
+  if (!p || (it.match && !Object.keys(p).length) || myPick(q)) return;
+  const m = meta(), base = { t: Math.max(0, db.now() - (m.startedAt || db.now())), d: m.duration || 0 };
+  sent[q] = it.match ? Object.assign({}, p) : p;
+  db.set("answers/q" + q + "/" + me(), Object.assign(it.match ? { map: sent[q] } : { pick: p }, base));
   updatePlayer();
+}
+/* koppelen: sleep een naam naar een nummer, of tik eerst de naam en dan het nummer */
+let matchSel = null, drag = null;
+function unassign(map, name) { for (const k in map) if (map[k] === name) delete map[k]; }
+function assign(map, name, slot) { unassign(map, name); map[slot] = name; matchSel = null; }
+function startDrag(e, name, from) {
+  e.preventDefault();
+  const g = e.currentTarget.cloneNode(true); g.className = "mchip ghost"; g.hidden = true; document.body.append(g);
+  drag = { name, from, x: e.clientX, y: e.clientY, moved: false };
+  const mv = ev => { if (!drag) return; if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) > 8) drag.moved = true;
+    if (drag.moved) { g.hidden = false; g.style.left = ev.clientX + "px"; g.style.top = ev.clientY + "px"; } };
+  const up = ev => {
+    removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+    const d = drag; drag = null; g.remove(); if (!d) return;
+    const q = meta().q, map = picks[q] = picks[q] || {};
+    if (ev.type !== "pointercancel" && !myPick(q) && !timeUp()) {
+      if (d.moved) { const t = document.elementFromPoint(ev.clientX, ev.clientY), sl = t && t.closest("[data-slot]");
+        if (sl) assign(map, d.name, +sl.dataset.slot); else if (t && t.closest(".pool")) unassign(map, d.name); }
+      else if (d.from != null) { if (matchSel && matchSel !== d.name) assign(map, matchSel, d.from); else unassign(map, d.name); }
+      else matchSel = matchSel === d.name ? null : d.name;
+    }
+    updatePlayer();
+  };
+  addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+}
+function updateMatch() {
+  if (drag) return;
+  const q = meta().q, it = ITEMS[q], up = timeUp(); picks[q] = picks[q] || {};
+  if (up && !myPick(q) && Object.keys(picks[q]).length) return confirmPick(q);
+  const done = myPick(q), locked = !!done || up, map = done && done !== true ? done : picks[q];
+  const used = Object.values(map).filter(Boolean);
+  const chip = (n, slot) => { const c = h("div", { class: "mchip" + (n === matchSel ? " sel" : "") }, n); if (!locked) c.addEventListener("pointerdown", e => startDrag(e, n, slot)); return c; };
+  document.getElementById("match").replaceChildren(
+    h("div", { class: "slots" }, Array.from({ length: it.size }, (_, i) => h("div", { class: "slot" + (map[i] ? " full" : ""), "data-slot": i, onclick: () => { if (!locked && matchSel) { assign(picks[q], matchSel, i); updatePlayer(); } } },
+      h("b", {}, String(i + 1)), map[i] ? chip(map[i], i) : h("span", { class: "hint" }, "sleep hier")))),
+    locked ? null : h("div", { class: "pool" }, ALL_NAMES.filter(n => !used.includes(n)).map(n => chip(n, null)), used.length === it.size ? h("span", { class: "hint" }, "Alle namen zijn gekoppeld") : null));
+  const btn = document.getElementById("send"), st = document.getElementById("state");
+  btn.hidden = locked; btn.disabled = !used.length;
+  st.className = done ? "status" : "soft";
+  st.textContent = done ? "Ingeleverd: " + used.length + " van " + it.size + " gekoppeld. Dit staat vast." : up ? "Tijd is om. Je hebt niets ingeleverd."
+    : used.length + " van " + it.size + " gekoppeld. Na bevestigen kun je niet meer terug.";
 }
 function buildPlayer(key) {
   const m = meta();
@@ -309,6 +371,8 @@ function buildPlayer(key) {
   if (key === "done") return [h("p", { class: "brand" }, "Oud & Nieuw 2026"), h("p", { class: "eyebrow" }, "De winnaar van 2026"), h("h1", {}, "Eind", acc("stand")), h("div", { id: "board" })];
   if (key.startsWith("st")) return [h("p", { class: "eyebrow" }, "Tussenstand na"), h("h1", {}, acc(ITEMS[m.q].round)), h("div", { id: "board" })];
   const it = ITEMS[m.q] || ITEMS[0];
+  if (it.match) return [h("p", { class: "eyebrow" }, it.round + " · sleep elke naam naar een baby"), h("div", { class: "q small" }, it.label), clock(),
+    h("div", { id: "match" }), h("button", { id: "send", onclick: () => confirmPick(m.q) }, "Bevestig koppeling"), h("p", { id: "state", class: "soft" }, "")];
   return [h("p", { class: "eyebrow" }, it.round + " · " + it.n + " van " + it.count + (it.mult > 1 ? " · dubbele punten" : "")), h("div", { class: "q" }, it.label), clock(),
     h("div", { class: "panel" }, h("p", { class: "eyebrow" }, "Van wie is dit?"), h("div", { class: "grid", id: "names" }),
       h("button", { id: "send", onclick: () => confirmPick(m.q) }, "Bevestig keuze"), h("p", { id: "state", class: "soft" }, ""))];
@@ -326,6 +390,7 @@ function updatePlayer() {
   if (who) who.replaceChildren(...PARTICIPANTS.filter(n => ps[n]).map(n => h("span", { class: "chip" }, n)));
   const bd = document.getElementById("board");
   if (bd) fillBoard(bd, m.phase === "done" ? null : ITEMS[m.q].r, me());
+  if (document.getElementById("match")) return updateMatch();
   const grid = document.getElementById("names"); if (!grid) return;
   const q = m.q, up = timeUp();
   if (up && !myPick(q) && picks[q]) return confirmPick(q);
@@ -342,12 +407,18 @@ function updatePlayer() {
 const joinUrl = () => location.origin + location.pathname;
 function hostKey() { const m = meta(); return m.phase === "lobby" || m.phase === "done" ? m.phase : (m.phase === "standings" ? "st" : "q") + m.q; }
 function startQuestion(q) {
-  const d = meta().duration == null ? DEFAULT_SECONDS : meta().duration, now = db.now();
-  db.update("meta", { phase: "question", q, duration: d, startedAt: now, endsAt: d ? now + d * 1000 : null });
+  const m = meta(), base = m.base != null ? m.base : (m.duration == null ? DEFAULT_SECONDS : m.duration);
+  const d = ITEMS[q].match ? MATCH_SECONDS : base, now = db.now();
+  db.update("meta", { phase: "question", q, base, duration: d, startedAt: now, endsAt: d ? now + d * 1000 : null });
   if (MOCK) botsPlay(q);
 }
 function answerRows(q) {
   const a = answersFor(q), c = correctFor(q);
+  if (ITEMS[q].match) return PARTICIPANTS.map(n => {
+    const x = a[n], k = x ? hits(q, x) : 0, cls = !x ? "soft" : !c ? "" : k ? "good" : "bad";
+    return h("div", { class: "ans rowl" }, h("b", { class: cls }, n), h("span", { class: cls },
+      !x ? (players()[n] ? "nog niet" : "niet aangemeld") : c ? k + " van " + ITEMS[q].size + " goed  +" + points(q, x) : "ingeleverd"));
+  });
   return PARTICIPANTS.map(n => {
     const x = a[n], cls = !x ? "soft" : !c ? "" : x.pick === c ? "good" : "bad";
     return h("div", { class: "ans rowl" }, h("b", { class: cls }, n), h("span", { class: cls },
@@ -357,25 +428,25 @@ function answerRows(q) {
 function buildHost(key) {
   const m = meta();
   if (key === "lobby") {
-    const secs = h("input", { id: "secs-in", type: "number", min: "0", max: "600", step: "5", inputmode: "numeric", value: m.duration == null ? DEFAULT_SECONDS : m.duration });
-    const save = () => db.update("meta", { phase: "lobby", q: 0, duration: Math.max(0, +secs.value || 0) });
+    const secs = h("input", { id: "secs-in", type: "number", min: "0", max: "600", step: "5", inputmode: "numeric", value: m.base != null ? m.base : (m.duration == null ? DEFAULT_SECONDS : m.duration) });
+    const save = () => db.update("meta", { phase: "lobby", q: 0, base: Math.max(0, +secs.value || 0), duration: Math.max(0, +secs.value || 0) });
     secs.addEventListener("change", save);
-    const start = () => { G.meta = Object.assign({}, meta(), { duration: Math.max(0, +secs.value || 0) }); startQuestion(0); };
+    const start = () => { const v = Math.max(0, +secs.value || 0); G.meta = Object.assign({}, meta(), { base: v, duration: v }); startQuestion(0); };
     const qr = h("div", { id: "qr" });
     if (window.QRCode) { try { new QRCode(qr, { text: joinUrl(), width: 160, height: 160 }); } catch (e) { qr.hidden = true; } } else qr.hidden = true;
     const known = ITEMS.filter((_, q) => correctFor(q)).length;
     return [h("p", { class: "brand" }, "Hostscherm"), h("h1", {}, "Santa's ", acc("Last Mission")),
       h("div", { class: "panel" }, h("p", { class: "eyebrow" }, "Zo doen gasten mee"), h("div", { class: "row" }, qr, h("p", { class: "link" }, joinUrl())),
         h("p", { class: "eyebrow" }, "Aangemeld (tik op een naam om die weer vrij te geven)"), h("div", { class: "chips", id: "who" })),
-      h("div", { class: "panel" }, h("p", { class: "eyebrow" }, ITEMS.length + " onderdelen"), h("p", {}, ROUNDS.map(r => r.name + " (" + r.count + (r.mult > 1 ? ", dubbele punten" : "") + ")").join(", ")),
+      h("div", { class: "panel" }, h("p", { class: "eyebrow" }, ROUNDS.length + " rondes"), h("p", {}, ROUNDS.map(r => r.name + " (" + r.count + (r.mult > 1 ? ", dubbele punten" : "") + (r.match ? ", koppelen in " + MATCH_SECONDS + " sec" : "") + ")").join(", ")),
         h("p", { class: known === ITEMS.length ? "status" : "soft" }, "Juiste antwoorden ingevuld: " + known + " van " + ITEMS.length),
         h("label", { for: "secs-in" }, "Seconden per onderdeel"), secs, h("button", { onclick: start }, "Start het spel"))];
   }
   if (key === "done") {
-    const all = ITEMS.map((it, q) => h("div", { class: "panel" }, h("p", { class: "eyebrow" }, it.round + " · juist: " + (correctFor(q) || "onbekend")), h("h2", {}, it.label), h("div", {}, answerRows(q))));
+    const all = ITEMS.map((it, q) => h("div", { class: "panel" }, h("p", { class: "eyebrow" }, it.round + " · juist: " + ([].concat(correctFor(q) || []).join(", ") || "onbekend")), h("h2", {}, it.label), h("div", {}, answerRows(q))));
     const copy = e => {
       const rows = [["Ronde", "Onderdeel", "Speler", "Keuze", "Juiste antwoord", "Seconden", "Punten"]];
-      ITEMS.forEach((it, q) => PARTICIPANTS.forEach(n => { const a = answersFor(q)[n]; if (a) rows.push([it.round, it.label, n, a.pick, correctFor(q) || "", ((a.t || 0) / 1000).toFixed(1), points(q, a)]); }));
+      ITEMS.forEach((it, q) => PARTICIPANTS.forEach(n => { const a = answersFor(q)[n]; if (a) rows.push([it.round, it.label, n, a.pick || Object.values(a.map || {}).join(" "), [].concat(correctFor(q) || []).join(" "), ((a.t || 0) / 1000).toFixed(1), points(q, a)]); }));
       navigator.clipboard.writeText(rows.map(r => r.join("\t")).join("\n")).then(() => e.target.textContent = "Gekopieerd", () => e.target.textContent = "Kopiëren lukte niet");
     };
     let armed = false;
@@ -406,6 +477,7 @@ function updateHost() {
   document.getElementById("stop").disabled = m.phase !== "question";
   box.replaceChildren(...answerRows(m.q));
   document.getElementById("top").replaceChildren(board(null, null, 3));
+  if (ITEMS[m.q].match) { document.getElementById("corr-label").textContent = "Juiste koppeling: " + (c ? c.map((n, i) => (i + 1) + " " + n).join(", ") : "onbekend"); document.getElementById("correct").replaceChildren(); return; }
   document.getElementById("corr-label").textContent = c ? "Juiste antwoord: " + c + " (tik om te wijzigen)" : "Juiste antwoord nog onbekend, tik het aan";
   document.getElementById("correct").replaceChildren(...ALL_NAMES.map(n => h("button", { type: "button", class: "pick" + (n === c ? " on" : ""), onclick: () => db.set("correct/q" + m.q, n === over ? null : n) }, n)));
 }
